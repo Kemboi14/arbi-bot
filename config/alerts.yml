@@ -1,0 +1,93 @@
+# Prometheus alerting rules for Arbitek Bot
+
+groups:
+  - name: arbitek_alerts
+    interval: 30s
+    rules:
+      # High error rate alert
+      - alert: HighErrorRate
+        expr: |
+          rate(arbitek_http_requests_total{status=~"5.."}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is {{ $value }} errors/sec for {{ $labels.endpoint }}"
+
+      # Critical risk level alert
+      - alert: CriticalRiskDetected
+        expr: |
+          arbitek_risk_assessments_total{risk_level="critical"} > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical risk level detected"
+          description: "A task with critical risk level has been detected"
+
+      # Compliance failure alert
+      - alert: ComplianceCheckFailed
+        expr: |
+          arbitek_compliance_checks_total{status="failed"} > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Compliance check failed"
+          description: "One or more compliance checks have failed"
+
+      # High workflow duration alert
+      - alert: SlowWorkflowExecution
+        expr: |
+          histogram_quantile(0.95, rate(arbitek_workflow_duration_seconds_bucket[5m])) > 30
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow workflow execution detected"
+          description: "95th percentile workflow duration is {{ $value }}s"
+
+      # High node execution time
+      - alert: SlowNodeExecution
+        expr: |
+          histogram_quantile(0.95, rate(arbitek_node_duration_seconds_bucket[5m])) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow node execution detected"
+          description: "Node {{ $labels.node_name }} 95th percentile is {{ $value }}s"
+
+      # API down alert
+      - alert: APIDown
+        expr: |
+          up{job="arbitek-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Arbitek API is down"
+          description: "The Arbitek API has been down for more than 2 minutes"
+
+      # Redis connection issues
+      - alert: RedisConnectionIssues
+        expr: |
+          up{job="redis"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis connection issues"
+          description: "Cannot connect to Redis"
+
+      # High active tasks
+      - alert: HighActiveTasks
+        expr: |
+          arbitek_active_tasks > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High number of active tasks"
+          description: "There are {{ $value }} active tasks, which may indicate a bottleneck"
