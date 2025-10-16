@@ -11,11 +11,11 @@ langchain-core==0.1.10
 langchain-community==0.0.13
 
 # AI & VLM
-openai==1.10.0
-pillow==10.2.0
-torch==2.1.2
-torchvision==0.16.2
-transformers==4.37.0
+openai>=1.10.0
+pillow>=10.3.0
+torch>=2.1.2
+torchvision>=0.16.2
+transformers>=4.37.0
 
 # Data Layer
 supabase==2.3.0
@@ -37,7 +37,7 @@ opentelemetry-instrumentation-fastapi==0.43b0
 
 # Utilities
 python-dotenv==1.0.0
-httpx==0.26.0
+httpx==0.24.1
 aioredis==2.0.1
 tenacity==8.2.3
 pyyaml==6.0.1
