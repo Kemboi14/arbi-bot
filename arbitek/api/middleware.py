@@ -1,38 +1,35 @@
 """API middleware components"""
 
-from fastapi import Request, Response
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse
 import time
 import structlog
-from datetime import datetime
+from datetime import datetime, timezone
+from fastapi import Request
+from starlette.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.types import ASGIApp
 
-from ..config import settings
+from ..security.auth import verify_token, extract_token_from_header
 
 logger = structlog.get_logger()
 
 
 class LoggingMiddleware(BaseHTTPMiddleware):
     """Middleware for request/response logging"""
-    
+
     async def dispatch(self, request: Request, call_next):
         start_time = time.time()
-        
-        # Log request
+
         logger.info(
             "request.start",
             method=request.method,
             path=request.url.path,
             client=request.client.host if request.client else None
         )
-        
-        # Process request
+
         response = await call_next(request)
-        
-        # Calculate duration
+
         duration = time.time() - start_time
-        
-        # Log response
+
         logger.info(
             "request.complete",
             method=request.method,
@@ -40,25 +37,20 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             status_code=response.status_code,
             duration_ms=duration * 1000
         )
-        
-        # Add custom headers
+
         response.headers["X-Process-Time"] = str(duration)
-        
         return response
 
 
 class ValidationMiddleware(BaseHTTPMiddleware):
     """Middleware for request validation"""
-    
+
     async def dispatch(self, request: Request, call_next):
-        # Add custom validation logic here
-        # For example: rate limiting, request size limits, etc.
-        
-        # Check content length
+        # Limit max request size (10MB)
         if request.headers.get("content-length"):
             content_length = int(request.headers["content-length"])
             max_size = 10 * 1024 * 1024  # 10MB
-            
+
             if content_length > max_size:
                 return JSONResponse(
                     status_code=413,
@@ -68,36 +60,67 @@ class ValidationMiddleware(BaseHTTPMiddleware):
                         "timestamp": datetime.utcnow().isoformat()
                     }
                 )
-        
-        response = await call_next(request)
-        return response
+
+        return await call_next(request)
+
+
+PUBLIC_PATH_PREFIXES = [
+    "/metrics",
+    "/api/v1/metrics",
+    "/api/v1/health",
+    "/api/v1/ingest",
+    "/api/v1/auth/login",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+    "/.well-known",
+]
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
     """Middleware for authentication and authorization"""
-    
-    EXEMPT_PATHS = ["/docs", "/redoc", "/openapi.json", "/api/v1/health", "/metrics"]
-    
+
+    def __init__(self, app: ASGIApp):
+        super().__init__(app)
+
     async def dispatch(self, request: Request, call_next):
-        # Skip auth for exempt paths
-        if any(request.url.path.startswith(path) for path in self.EXEMPT_PATHS):
+        path = request.url.path
+
+        # Allow public paths without auth (exact match or prefix)
+        for prefix in PUBLIC_PATH_PREFIXES:
+            if path == prefix or path.startswith(prefix + "/"):
+                return await call_next(request)
+
+        # Allow non-API paths
+        if not path.startswith("/api/v1"):
             return await call_next(request)
-        
-        # Check for API key or JWT token
-        auth_header = request.headers.get("authorization")
-        api_key = request.headers.get("x-api-key")
-        
-        # For now, we'll allow requests without auth in development
-        # In production, implement proper JWT validation
-        if not settings.debug:
-            if not auth_header and not api_key:
-                return JSONResponse(
-                    status_code=401,
-                    content={
-                        "error": "Authentication required",
-                        "timestamp": datetime.utcnow().isoformat()
-                    }
-                )
-        
+
+        authorization = request.headers.get("Authorization")
+        token = extract_token_from_header(authorization)
+
+        if not token:
+            logger.debug("auth.missing_token", path=path, method=request.method)
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "error": "Invalid or expired token",
+                    "timestamp": datetime.now(timezone.utc).isoformat()
+                }
+            )
+
+        payload = verify_token(token)
+
+        if payload is None:
+            logger.debug("auth.invalid_token", path=path, method=request.method)
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "error": "Invalid or expired token",
+                    "timestamp": datetime.now(timezone.utc).isoformat()
+                }
+            )
+
+        request.state.user = payload
+
         response = await call_next(request)
         return response

@@ -1,0 +1,30 @@
+modules:
+  arbitek:
+    http:
+      url: "http://localhost:8000/api/v1/metrics"
+    headers:
+      Accept: application/json
+    metrics:
+    - name: arbitek_total_tasks
+      path: "{.total_tasks}"
+      help: Total number of tasks processed
+    - name: arbitek_average_duration_seconds
+      path: "{.average_duration}"
+      help: Average task duration in seconds
+    - name: arbitek_tasks_by_status
+      type: object
+      path: "{.tasks_by_status}"
+      help: Tasks count by status
+      labels:
+        status: "{.key}"
+      values:
+        count: "{.value}"
+    - name: arbitek_node_performance
+      type: object
+      path: "{.node_performance}"
+      help: Node performance metrics
+      labels:
+        node: "{.key}"
+      values:
+        duration: "{.value.duration}"
+        success_rate: "{.value.success_rate}"

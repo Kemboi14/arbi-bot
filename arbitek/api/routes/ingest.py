@@ -17,10 +17,39 @@ async def ingest_task(
     background_tasks: BackgroundTasks
 ):
     """
-    Ingest a new task and submit it to the LangGraph workflow engine
-    
-    The workflow will be executed asynchronously in the background.
-    Use the returned task_id to check status via /tasks/{task_id}
+    Submit a new task for processing by the AI workflow system
+
+    This endpoint accepts various types of tasks and submits them to the LangGraph-based
+    multi-agent workflow engine for asynchronous processing.
+
+    **Supported Task Types:**
+    - `document_analysis`: Analyze documents for insights and extract information
+    - `code_review`: Perform automated code review and suggestions
+    - `data_processing`: Process and transform datasets
+    - `risk_assessment`: Evaluate tasks for potential risks and compliance issues
+
+    **Process Flow:**
+    1. Task is validated and registered in the system
+    2. Task is queued for execution by the appropriate AI agents
+    3. Background processing begins immediately
+    4. Use the returned `task_id` to monitor progress via `GET /tasks/{task_id}`
+
+    **Response:**
+    Returns a task ID immediately. The actual processing happens asynchronously.
+    Monitor task status and retrieve results using the task management endpoints.
+
+    **Example:**
+    ```json
+    {
+      "task_type": "document_analysis",
+      "input_data": {
+        "document_url": "https://example.com/document.pdf",
+        "analysis_type": "comprehensive"
+      },
+      "user_id": "user_123",
+      "session_id": "session_abc"
+    }
+    ```
     """
     try:
         logger.info(

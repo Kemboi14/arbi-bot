@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(alias="JWT_SECRET_KEY")
     jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
     jwt_expiration_minutes: int = Field(default=60, alias="JWT_EXPIRATION_MINUTES")
+    admin_username: str = Field(default="admin", alias="ADMIN_USERNAME")
+    admin_password: str = Field(default="password", alias="ADMIN_PASSWORD")
     
     # Monitoring
     prometheus_port: int = Field(default=9090, alias="PROMETHEUS_PORT")

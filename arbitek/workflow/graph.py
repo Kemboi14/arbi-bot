@@ -104,4 +104,4 @@ def create_workflow_graph() -> StateGraph:
 def compile_workflow():
     """Compile the workflow graph for execution"""
     graph = create_workflow_graph()
-    return graph.compile()
+    return graph.compile(checkpointer=None)
